@@ -1,6 +1,8 @@
-# Postgres + pgAdmin (Docker Compose)
+# Postgres (Docker Compose)
 
-PostgreSQL 16 and pgAdmin 4 run via Docker Compose. Data and pgAdmin server registrations are persisted across restarts.
+PostgreSQL 16 runs via Docker Compose. Data is persisted across restarts in the `postgres_data` volume.
+
+Note: this stack only defines a `postgres` service — there is no dockerized pgAdmin container here. Connect to it using your local pgAdmin 4 desktop app instead (see below).
 
 ## Prerequisites
 
@@ -17,10 +19,25 @@ PostgreSQL 16 and pgAdmin 4 run via Docker Compose. Data and pgAdmin server regi
 docker compose up -d
 ```
 
-- **PostgreSQL**: `localhost:5432` (user/password/db from `.env`, default `postgres/postgres/postgres`)
-- **pgAdmin**: http://localhost:5050 (login with `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` from `.env`)
+- **PostgreSQL**: `localhost:5432` (user/password/db from `.env` — check `.env`, not `.env.example`, for the actual values in use)
 
-In pgAdmin, register your Postgres server once; the connection is stored in the `pgadmin_data` volume and will persist when you bring the stack down and back up.
+## Connecting with pgAdmin 4 (desktop client)
+
+Register a new server in pgAdmin 4 with:
+
+| Field | Value |
+|---|---|
+| Host name/address | `localhost` |
+| Port | `5432` |
+| Maintenance database | value of `POSTGRES_DB` in `.env` |
+| Username | value of `POSTGRES_USER` in `.env` |
+| Password | value of `POSTGRES_PASSWORD` in `.env` |
+
+**Common mistake:** don't assume the password is `postgres` just because that's the default in `.env.example` — always check the actual `.env` file, since it may have been customized (e.g. set to `root`).
+
+**Gotcha:** `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` are only applied the **first time** Postgres initializes an empty `postgres_data` volume. If you edit `.env` after the volume already exists, the change will *not* take effect — pgAdmin will fail with `password authentication failed` even though `.env` "looks right". To apply new values, either:
+- run `ALTER USER postgres PASSWORD 'newpass';` inside the running container, or
+- `docker compose down -v` to wipe the volume and let it reinitialize from the current `.env` (this deletes all existing data).
 
 ## Environment variables
 
@@ -31,14 +48,12 @@ Set variables in `.env` as needed. Defaults (used when unset):
 | `POSTGRES_USER` | postgres | Database user |
 | `POSTGRES_PASSWORD` | postgres | Database password |
 | `POSTGRES_DB` | postgres | Default database |
-| `PGADMIN_DEFAULT_EMAIL` | admin@admin.com | pgAdmin login email |
-| `PGADMIN_DEFAULT_PASSWORD` | admin | pgAdmin login password |
-| `PGADMIN_PORT` | 5050 | Host port for pgAdmin UI |
+
+Remember: changing these in `.env` only affects a fresh volume — see the gotcha above.
 
 ## Persistence
 
 - **Postgres data**: `postgres_data` volume → `/var/lib/postgresql/data`
-- **pgAdmin data** (servers, settings): `pgadmin_data` volume → `/var/lib/pgadmin`
 
 ## Useful commands
 
@@ -46,6 +61,7 @@ Set variables in `.env` as needed. Defaults (used when unset):
 # Stop
 docker compose down
 
-# Stop and remove volumes (deletes all DB and pgAdmin data)
+# Stop and remove volumes (deletes all DB data — required if you changed
+# .env credentials and need them to actually take effect)
 docker compose down -v
 ```
